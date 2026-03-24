@@ -95,12 +95,31 @@ class ALFREDBridge(NEXUSAgent):
                     'model': self.model,
                     'messages': messages,
                     'stream': False,
-                    'options': {'num_predict': max_tokens}
+                    'options': {'num_predict': max_tokens},
+                    'tools': [],  # Disable tool calls - we handle tools ourselves
                 },
                 timeout=60
             )
             if resp.status_code == 200:
-                return resp.json().get('message', {}).get('content', '')
+                data = resp.json()
+                content = data.get('message', {}).get('content', '')
+                # If model returned thinking but no content, extract thinking
+                if not content:
+                    thinking = data.get('message', {}).get('thinking', '')
+                    if thinking:
+                        # Re-prompt without tools to get actual response
+                        messages.append({'role': 'assistant', 'content': thinking})
+                        messages.append({'role': 'user', 'content': 'Please respond directly without using any tools.'})
+                        retry = requests.post(
+                            f"{self.ollama_url}/api/chat",
+                            json={'model': self.model, 'messages': messages,
+                                  'stream': False, 'tools': [],
+                                  'options': {'num_predict': max_tokens}},
+                            timeout=60
+                        )
+                        if retry.status_code == 200:
+                            content = retry.json().get('message', {}).get('content', '')
+                return content
             return None
         except Exception as e:
             self.logger.error(f"Ollama generation failed: {e}")

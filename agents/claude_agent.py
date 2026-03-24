@@ -132,7 +132,6 @@ class ClaudeCodeAgent(NEXUSAgent):
                     self.cli_path,
                     '--print',
                     '--model', self.model,
-                    '--max-tokens', str(max_tokens),
                     '--system-prompt', self.SYSTEM_PROMPT,
                     prompt
                 ],
