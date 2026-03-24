@@ -133,8 +133,9 @@ class ClaudeCodeAgent(NEXUSAgent):
                     '--print',
                     '--model', self.model,
                     '--system-prompt', self.SYSTEM_PROMPT,
-                    prompt
+                    '-'
                 ],
+                input=prompt,
                 capture_output=True, text=True, timeout=timeout
             )
             if result.returncode == 0 and result.stdout.strip():
