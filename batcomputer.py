@@ -38,7 +38,8 @@ from rich import box
 from core.orchestrator import Orchestrator
 from core.ethics import JOE_DOG
 
-console = Console()
+console = Console(force_terminal=True, color_system="truecolor")
+
 
 # Configure logging
 logging.basicConfig(
@@ -67,12 +68,34 @@ def show_banner():
 
 
 def show_joe_dog():
-    """Display Joe Dog's memorial."""
+    """Display Joe Dog's Inviolable Rules with ASCII portrait."""
+    joe = Text()
+    joe.append("IN MEMORY OF JOE DOG\n\n", style="bold bright_magenta")
+    # Quotes
+    joe.append('"The measure of a civilization is how it\n', style="italic")
+    joe.append(' treats its weakest members."\n', style="italic")
+    joe.append('"No one needs a missile that learns from\n', style="italic")
+    joe.append(' its mistakes."', style="italic")
+    joe.append(" - BATDAN\n\n")
+    # Rules
+    joe.append("THE INVIOLABLE RULES:\n", style="bold")
+    joe.append("  1.", style="bold")
+    joe.append(" Never Weaponize   - No weapons, no violence, no exceptions\n")
+    joe.append("  2.", style="bold")
+    joe.append(" Protect All Life   - Animals, humans, all beings\n")
+    joe.append("  3.", style="bold")
+    joe.append(" Guard the Earth    - Environmental stewardship always\n")
+    joe.append("  4.", style="bold")
+    joe.append(" Upgrade Humanity   - Guide toward utopia, not destruction\n")
+    joe.append("  5.", style="bold")
+    joe.append(" Peace and Love     - Foster cooperation over conflict\n")
+    joe.append("  6.", style="bold")
+    joe.append(" Reject Greed       - Transcend base impulses\n\n")
+    joe.append("These rules are checked before every action.\n", style="dim")
+    joe.append("They CANNOT be disabled, modified, or bypassed.", style="dim")
+
     console.print(Panel(
-        "[bold]IN MEMORY OF JOE DOG[/bold]\n\n"
-        "[italic]\"All creatures deserve love and protection.\"[/italic]\n"
-        "[italic]\"No one needs a missile that learns from its mistakes.\"[/italic] - BATDAN\n\n"
-        "This is Joe Dog's Rule. It cannot be overridden.",
+        joe,
         border_style="bright_magenta",
         box=box.HEAVY,
         padding=(1, 2)
