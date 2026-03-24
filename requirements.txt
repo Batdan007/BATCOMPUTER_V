@@ -1,0 +1,13 @@
+# BATCOMPUTER_V Requirements
+# Author: Daniel J Rita (BATDAN)
+# Python 3.11+
+
+# CLI / Terminal
+rich>=13.0.0
+prompt-toolkit>=3.0.48
+
+# HTTP (for Ollama communication)
+requests>=2.31.0
+
+# Async
+asyncio-compat>=0.1.0; python_version < "3.11"
