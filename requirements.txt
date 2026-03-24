@@ -9,5 +9,8 @@ prompt-toolkit>=3.0.48
 # HTTP (for Ollama communication)
 requests>=2.31.0
 
+# Environment
+python-dotenv>=1.0.0
+
 # Async
 asyncio-compat>=0.1.0; python_version < "3.11"

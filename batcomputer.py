@@ -24,6 +24,10 @@ import argparse
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# Load .env before anything reads os.environ
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -165,9 +169,15 @@ def interactive(orchestrator: Orchestrator):
                 show_help()
                 continue
 
-            # Route through orchestrator
-            with console.status("[cyan]Processing via NEXUS...[/cyan]"):
-                response = orchestrator.process_sync(prompt)
+            # Route through orchestrator with live status updates
+            status_ctx = console.status("[bold orange3]Initializing NEXUS...[/bold orange3]", spinner="dots")
+            status_ctx.start()
+            def update_status(msg: str):
+                status_ctx.update(f"[bold orange3]{msg}[/bold orange3]")
+            try:
+                response = orchestrator.process_sync(prompt, on_status=update_status)
+            finally:
+                status_ctx.stop()
 
             console.print(Panel(
                 response,

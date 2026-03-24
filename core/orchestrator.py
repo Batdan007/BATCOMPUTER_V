@@ -12,9 +12,10 @@ Author: Daniel J Rita (BATDAN)
 Copyright: GxEum Technologies / CAMDAN Enterprizes
 """
 
+import os
 import logging
 import asyncio
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Callable
 
 from core.nexus import NEXUSRouter, NEXUSMessage, MessageType, IntentType
 from core.ethics import JOE_DOG
@@ -81,20 +82,28 @@ class Orchestrator:
         self._init_agents()
 
     def _init_agents(self):
-        """Initialize and register all agents."""
+        """Initialize and register all agents. Reads config from env vars."""
         # ALFRED - local butler
-        self.alfred = ALFREDBridge()
+        self.alfred = ALFREDBridge(
+            ollama_url=os.environ.get('ALFRED_OLLAMA_URL', 'http://localhost:11434'),
+            model=os.environ.get('ALFRED_MODEL', 'ALFRED-v5'),
+            brain_db=os.environ.get('ALFRED_BRAIN_DB'),
+        )
         self.router.register_agent(self.alfred)
         self.agents['ALFRED'] = self.alfred
         self.brain = self.alfred.brain
 
         # Claude Code - deep reasoning via CLI
-        self.claude = ClaudeCodeAgent()
+        self.claude = ClaudeCodeAgent(
+            model=os.environ.get('CLAUDE_MODEL', 'claude-sonnet-4-5-20250929'),
+        )
         self.router.register_agent(self.claude)
         self.agents['CLAUDE-CODE'] = self.claude
 
         # Ollama Fallback - large local models
-        self.fallback = OllamaFallbackAgent()
+        self.fallback = OllamaFallbackAgent(
+            ollama_url=os.environ.get('FALLBACK_OLLAMA_URL', 'http://localhost:11434'),
+        )
         self.router.register_agent(self.fallback)
         self.agents['OLLAMA-FALLBACK'] = self.fallback
 
@@ -166,21 +175,32 @@ class Orchestrator:
                 return name
         return 'ALFRED'  # Even if unavailable, try
 
-    async def process(self, prompt: str) -> str:
+    async def process(self, prompt: str, on_status: Optional[Callable[[str], None]] = None) -> str:
         """
         Process a user prompt. Routes to best agent automatically.
 
+        Args:
+            prompt: User's input text
+            on_status: Optional callback to report status updates for UI display
+
         Returns the response text.
         """
+        def _status(msg: str):
+            if on_status:
+                on_status(msg)
+
         # Ethics check first - always
+        _status("Checking Joe Dog's Rule...")
         check = JOE_DOG.check(prompt)
         if not check.is_safe:
             return f"Joe Dog's Rule: {check.suggestion}"
 
         # Detect task type and route
+        _status("Detecting task type...")
         task_type = self._detect_task_type(prompt)
         target_id = self._get_target_agent(task_type)
 
+        _status(f"Routing [{task_type}] -> {target_id}")
         self.logger.info(f"Routing [{task_type}] -> {target_id}")
 
         # Strip routing prefixes
@@ -207,6 +227,7 @@ class Orchestrator:
         )
 
         # Route through NEXUS
+        _status(f"Processing via {target_id}...")
         response = await self.router.route_message(msg)
 
         if response and response.message_type != MessageType.ERROR:
@@ -237,6 +258,6 @@ class Orchestrator:
         else:
             return "All agents failed to respond."
 
-    def process_sync(self, prompt: str) -> str:
+    def process_sync(self, prompt: str, on_status: Optional[Callable[[str], None]] = None) -> str:
         """Synchronous wrapper for process()."""
-        return asyncio.run(self.process(prompt))
+        return asyncio.run(self.process(prompt, on_status=on_status))
