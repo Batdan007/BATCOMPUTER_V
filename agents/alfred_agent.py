@@ -146,14 +146,21 @@ class ALFREDBridge(NEXUSAgent):
     4. Ollama       - ALFRED-v5 model for conversation generation
     """
 
+    # Preferred ALFRED models in priority order.
+    # When ALFRED_V6 is ready, add it to the top of this list.
+    PREFERRED_MODELS = [
+        "ALFRED_V6",        # Next-gen (in training)
+        "llama3.1",         # Fallback
+    ]
+
     def __init__(self, ollama_url: str = "http://localhost:11434",
-                 model: str = "ALFRED-v5", brain_db: Optional[str] = None):
+                 model: str = None, brain_db: Optional[str] = None):
         super().__init__(
             agent_id="ALFRED",
             name="ALFRED Butler AI"
         )
         self.ollama_url = ollama_url.rstrip('/')
-        self.model = model
+        self.model = model  # Will be resolved by _check_ollama
         self.logger = logging.getLogger(__name__)
 
         # Layer 1+2: Full AlfredBrain + CORTEX from ALFRED_XmYmX
@@ -188,20 +195,35 @@ class ALFREDBridge(NEXUSAgent):
             self.logger.warning("ALFREDBridge: no subsystems available")
 
     def _check_ollama(self) -> bool:
-        """Check if Ollama is running with the ALFRED model."""
+        """Check if Ollama is running with a usable ALFRED model."""
         try:
             resp = requests.get(f"{self.ollama_url}/api/tags", timeout=2)
-            if resp.status_code == 200:
-                models = [m['name'] for m in resp.json().get('models', [])]
+            if resp.status_code != 200:
+                return False
+
+            models = [m['name'] for m in resp.json().get('models', [])]
+            if not models:
+                return False
+
+            # If caller specified a model explicitly, try that first
+            if self.model:
                 for m in models:
                     if self.model in m or m.startswith(self.model):
                         self.model = m
                         return True
-                if models:
-                    self.model = models[0]
-                    self.logger.warning(f"ALFRED model not found, using {self.model}")
-                    return True
-            return False
+
+            # Walk the preferred list — first available match wins
+            for preferred in self.PREFERRED_MODELS:
+                for m in models:
+                    if preferred in m or m.startswith(preferred):
+                        self.model = m
+                        self.logger.info(f"Selected ALFRED model: {self.model}")
+                        return True
+
+            # Nothing from the preferred list found — use first available
+            self.model = models[0]
+            self.logger.warning(f"No preferred ALFRED model found, using {self.model}")
+            return True
         except Exception:
             return False
 
