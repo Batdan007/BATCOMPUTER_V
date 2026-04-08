@@ -20,6 +20,9 @@ import sys
 import os
 import logging
 import argparse
+import subprocess
+import time
+import requests
 
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -56,7 +59,7 @@ def show_banner():
     banner.append("(=Y=)", style="bold yellow")
     banner.append("COMPUTER V", style="bold white")
     banner.append(" - BATDAN's AI Orchestration System\n", style="dim")
-    banner.append("NEXUS Protocol | ALFRED + Claude Code + Ollama\n", style="cyan")
+    banner.append("NEXUS Protocol | ALFRED + Claude + Gemini + GRANDPA_JOE + Ollama\n", style="cyan")
     banner.append("Priority Routing | No Consensus | Brain Connected", style="dim cyan")
 
     console.print(Panel(
@@ -141,17 +144,22 @@ def show_help():
     """Display help."""
     console.print(Panel(
         "[bold]Commands:[/bold]\n"
-        "  /status      - Show agent status\n"
-        "  /brain       - Show Brain stats\n"
-        "  /alfred ...  - Route directly to ALFRED\n"
-        "  /claude ...  - Route directly to Claude Code\n"
-        "  /code ...    - Route to Claude for code tasks\n"
-        "  /help        - This help\n"
-        "  /exit        - Quit\n\n"
+        "  /status         - Show agent status\n"
+        "  /brain          - Show Brain stats\n"
+        "  /alfred ...     - Route directly to ALFRED\n"
+        "  /claude ...     - Route directly to Claude Code\n"
+        "  /gemini ...     - Route directly to Gemini\n"
+        "  /grandpajoe ... - Route directly to GRANDPA_JOE\n"
+        "  /handicap ...   - Route to GRANDPA_JOE (alias)\n"
+        "  /code ...       - Route to Claude for code tasks\n"
+        "  /help           - This help\n"
+        "  /exit           - Quit\n\n"
         "[bold]Routing:[/bold]\n"
         "  Just type naturally. BATCOMPUTER routes automatically:\n"
         "  - Memory/conversation -> ALFRED (local, fast)\n"
         "  - Code/architecture -> Claude Code (Max subscription)\n"
+        "  - Research/creative -> Gemini CLI\n"
+        "  - Handicapping/racing -> GRANDPA_JOE (Gemini + Claude)\n"
         "  - Complex fallback -> r1-1776 / mixtral (large local)",
         title="BATCOMPUTER_V Help",
         border_style="cyan"
@@ -218,12 +226,96 @@ def interactive(orchestrator: Orchestrator):
             logger.exception("Terminal error")
 
 
+def ensure_ollama():
+    """Start Ollama if not already running. Frees port 11434 if blocked."""
+    try:
+        resp = requests.get("http://localhost:11434/api/tags", timeout=2)
+        if resp.status_code == 200:
+            return True
+    except Exception:
+        pass
+
+    ollama_path = r"C:\Users\danie\AppData\Local\Programs\Ollama\ollama.exe"
+    if not os.path.exists(ollama_path):
+        console.print("[yellow]Ollama not found at expected path[/yellow]")
+        return False
+
+    # Check if something else is blocking port 11434 (common: Windows IP Helper)
+    _free_port_if_blocked()
+
+    console.print("[cyan]Starting Ollama...[/cyan]")
+    subprocess.Popen(
+        [ollama_path, "serve"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW,
+    )
+
+    for i in range(20):
+        time.sleep(1)
+        try:
+            resp = requests.get("http://localhost:11434/api/tags", timeout=2)
+            if resp.status_code == 200:
+                console.print("[green]Ollama started successfully[/green]")
+                return True
+        except Exception:
+            pass
+
+    console.print("[yellow]Ollama failed to start - port 11434 may be blocked[/yellow]")
+    console.print("[dim]Try running as admin: net stop iphlpsvc && ollama serve[/dim]")
+    return False
+
+
+def _free_port_if_blocked():
+    """Attempt to free port 11434 if held by a non-Ollama process."""
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-Command",
+             "Get-NetTCPConnection -LocalPort 11434 -State Listen -ErrorAction SilentlyContinue "
+             "| Select-Object -ExpandProperty OwningProcess"],
+            capture_output=True, text=True, timeout=5
+        )
+        if not result.stdout.strip():
+            return  # Port is free
+
+        pid = int(result.stdout.strip().splitlines()[0])
+        # Check if it's Ollama or something else
+        proc_result = subprocess.run(
+            ["powershell.exe", "-Command",
+             f"(Get-Process -Id {pid} -ErrorAction SilentlyContinue).Name"],
+            capture_output=True, text=True, timeout=5
+        )
+        proc_name = proc_result.stdout.strip().lower()
+
+        if "ollama" in proc_name:
+            return  # Ollama is already there, just not responding yet
+
+        console.print(f"[yellow]Port 11434 blocked by {proc_name} (PID {pid})[/yellow]")
+
+        # Try to stop IP Helper service if that's the culprit
+        if proc_name == "svchost":
+            console.print("[cyan]Attempting to free port (stopping IP Helper)...[/cyan]")
+            stop = subprocess.run(
+                ["powershell.exe", "-Command",
+                 "Stop-Service iphlpsvc -Force -ErrorAction SilentlyContinue"],
+                capture_output=True, text=True, timeout=10
+            )
+            if stop.returncode == 0:
+                console.print("[green]Port freed[/green]")
+                time.sleep(1)
+            else:
+                console.print("[yellow]Could not free port - run BATCOMPUTER as admin[/yellow]")
+    except Exception:
+        pass
+
+
 def main():
     parser = argparse.ArgumentParser(description="BATCOMPUTER_V - AI Orchestration")
     parser.add_argument('--status', action='store_true', help='Show agent status')
     parser.add_argument('--query', '-q', type=str, help='Single query')
     args = parser.parse_args()
 
+    ensure_ollama()
     orchestrator = Orchestrator()
 
     if args.status:

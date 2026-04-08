@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Overview
-NEXUS-powered AI orchestration system. Routes tasks between ALFRED (local Ollama), Claude Code (CLI/Max subscription), and large local models (r1-1776, mixtral).
+NEXUS-powered AI orchestration system. Routes tasks between ALFRED (local Ollama), Claude Code (CLI/Max subscription), Gemini CLI, GRANDPA_JOE (handicapping), and large local models (r1-1776, mixtral).
 
 **Owner**: Daniel J Rita (BATDAN)
 **Entity**: GxEum Technologies / CAMDAN Enterprizes
@@ -35,14 +35,18 @@ batcomputer.py (CLI entry point - Rich UI, argparse, REPL commands)
     |
     +-- agents/alfred_agent.py      Ollama ALFRED-v5, Brain access, conversation/memory/knowledge
     +-- agents/claude_agent.py      Claude CLI via subprocess (--print --model --system-prompt)
+    +-- agents/gemini_agent.py      Gemini CLI via subprocess (-p --model -o text)
+    +-- agents/grandpa_joe_agent.py GRANDPA_JOE handicapping (Gemini primary, Claude fallback)
     +-- agents/ollama_fallback.py   Fallback models: r1-1776, mixtral, gpt-oss, mistral
 ```
 
-**Routing priority**: ALFRED (fast/local) -> Claude Code (deep reasoning) -> Ollama Fallback (large local)
+**Routing priority**: ALFRED (fast/local) -> Claude Code (deep reasoning) -> Gemini (research/creative) -> GRANDPA_JOE (handicapping) -> Ollama Fallback (large local)
 
 **Task routing map** (in `core/orchestrator.py`):
 - conversation, memory_recall, knowledge_store -> ALFRED
 - code_analysis, code_generation, architecture, deep_reasoning -> CLAUDE-CODE
+- research, creative -> GEMINI
+- handicapping, speed_figures, pace_analysis, wagering_strategy, odds_analysis -> GRANDPA_JOE
 - fallback -> OLLAMA-FALLBACK
 
 **Async pattern**: All agent `process_message()` methods are async. Blocking calls (Ollama HTTP, Claude subprocess) run via `asyncio.to_thread()`. Sync entry point: `Orchestrator.process_sync()` wraps with `asyncio.run()`.
